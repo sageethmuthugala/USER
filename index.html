@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DevStudio | Cloud Workspace</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@300;400;600;700;800&display=swap');
+        body { font-family: 'Inter', sans-serif; height: 100vh; overflow: hidden; background: #020617; color: #94a3b8; }
+        #editor { font-family: 'Fira Code', monospace; resize: none; outline: none; }
+        .glass { background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.1); }
+    </style>
+</head>
+<body>
+
+    <div id="projectModal" class="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-slate-950">
+        <div class="glass w-full max-w-xl rounded-[3rem] p-12 shadow-2xl text-center">
+            <h1 class="text-5xl font-black text-white tracking-tighter mb-4 italic">DevStudio<span class="text-blue-500">.</span></h1>
+            <input type="text" id="projectNameInput" placeholder="New Project Name..." class="w-full p-5 bg-slate-900 border border-slate-800 rounded-2xl text-white text-center outline-none mb-4">
+            <button onclick="initNew()" class="w-full bg-blue-600 hover:bg-blue-500 p-5 rounded-2xl font-black text-white transition-all uppercase tracking-widest text-sm">Create</button>
+        </div>
+    </div>
+
+    <div id="mainApp" class="hidden flex flex-col h-full">
+        <header class="h-16 border-b border-white/5 flex justify-between items-center px-8 bg-slate-950/50">
+            <div class="flex items-center gap-6">
+                <span id="activeTitle" class="text-xs font-bold text-slate-200 tracking-widest uppercase italic">Project</span>
+                <div class="flex gap-2">
+                    <button onclick="renameProject()" class="text-[10px] text-slate-500 hover:text-white uppercase font-bold transition">Rename</button>
+                    <button onclick="deleteProject()" class="text-[10px] text-red-900 hover:text-red-500 uppercase font-bold transition">Delete</button>
+                </div>
+            </div>
+            <div class="flex gap-4 items-center">
+                <button onclick="save()" class="text-[10px] font-black px-8 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white transition-all uppercase tracking-widest">Save</button>
+                <button onclick="download()" class="text-[10px] text-slate-400 hover:text-white font-bold uppercase tracking-widest">Export</button>
+                <button onclick="location.reload()" class="text-[10px] text-slate-600 hover:text-white font-bold uppercase tracking-widest">Exit</button>
+            </div>
+        </header>
+
+        <div class="flex flex-1 overflow-hidden">
+            <textarea id="editor" spellcheck="false" class="w-1/2 h-full bg-[#010409] p-12 text-blue-100/60 leading-relaxed outline-none border-r border-white/5"></textarea>
+            <div class="w-1/2 p-6 bg-slate-950"><iframe id="viewer" class="w-full h-full bg-white rounded-[2.5rem]"></iframe></div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAu7nAKlwZ11Dsdm7K21kCmCj33S-sxlB4",
+            authDomain: "devstudio-70e9f.firebaseapp.com",
+            projectId: "devstudio-70e9f",
+            storageBucket: "devstudio-70e9f.firebasestorage.app",
+            messagingSenderId: "769731726101",
+            appId: "1:769731726101:web:76bf2612d1083f1dbd371c"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        let activeProject = "";
+        const editor = document.getElementById('editor');
+        const viewer = document.getElementById('viewer').contentWindow.document;
+
+        function initNew() {
+            const name = document.getElementById('projectNameInput').value.trim();
+            if(!name) return;
+            activeProject = name;
+            document.getElementById('activeTitle').innerText = name;
+            document.getElementById('projectModal').classList.add('hidden');
+            document.getElementById('mainApp').classList.remove('hidden');
+            editor.value = "<!-- Blank Project -->\n<h1>Hello World</h1>";
+            updatePreview();
+        }
+
+        function save() {
+            database.ref('global_registry/' + activeProject).set({
+                name: activeProject,
+                code: editor.value,
+                lastSync: new Date().toLocaleString(),
+                device: navigator.platform
+            }).then(() => alert("Saved to Cloud!"));
+        }
+
+        function renameProject() {
+            const newName = prompt("Enter new project name:", activeProject);
+            if(newName && newName !== activeProject) {
+                const oldRef = database.ref('global_registry/' + activeProject);
+                const oldCode = editor.value;
+                activeProject = newName;
+                document.getElementById('activeTitle').innerText = newName;
+                save(); 
+                oldRef.remove(); 
+            }
+        }
+
+        function deleteProject() {
+            if(confirm("Permanently delete this project from cloud?")) {
+                database.ref('global_registry/' + activeProject).remove()
+                .then(() => location.reload());
+            }
+        }
+
+        function download() {
+            const blob = new Blob([editor.value], {type: 'text/html'});
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `${activeProject}.html`;
+            a.click();
+        }
+
+        function updatePreview() {
+            viewer.open();
+            viewer.write(editor.value);
+            viewer.close();
+        }
+        editor.addEventListener('input', updatePreview);
+    </script>
+</body>
+</html>
